@@ -1,0 +1,51 @@
+{
+  "fakeOnly": true,
+  "generatedOn": "2026-11-30",
+  "contractAmount": 1000000000,
+  "cases": [
+    {
+      "key": "advance",
+      "label": "선금 수금 완료",
+      "region": "경기도",
+      "advanceRate": 26,
+      "progressRates": [],
+      "id": "161d6859-56a4-484e-9738-23f40741695d",
+      "shares": [
+        65,
+        16,
+        19
+      ]
+    },
+    {
+      "key": "progress",
+      "label": "기성 수금 완료",
+      "region": "제주특별자치도",
+      "advanceRate": 33,
+      "progressRates": [
+        50
+      ],
+      "id": "4cf618b2-6cb0-4bb5-b796-31db3da512f0",
+      "shares": [
+        57,
+        15,
+        28
+      ]
+    },
+    {
+      "key": "completion",
+      "label": "준공 수금 완료",
+      "region": "경기도",
+      "advanceRate": 28,
+      "progressRates": [
+        33,
+        23
+      ],
+      "id": "dacb1fa2-e5db-4422-8ee4-568bef613f08",
+      "shares": [
+        61,
+        18,
+        21
+      ]
+    }
+  ]
+}
