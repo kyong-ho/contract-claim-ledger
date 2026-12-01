@@ -25,6 +25,10 @@ shared/ledger-test.cjs
 shared/assignment-test.cjs
 shared/general-ledger-test.cjs
 shared/external-config-test.cjs
+shared/temporary-share-test.cjs
+.share-run
+.cloud-run
+cloud-site
 운영
 .runtime-node.txt
 .demo-run

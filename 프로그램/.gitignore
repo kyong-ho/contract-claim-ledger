@@ -17,3 +17,11 @@ shared/.test-*/
 공유기능_확인.cmd
 .runtime-node.txt
 .demo-run/
+.share-run/
+.cloud-run/
+cloud-site/.git/
+cloud-site/.test-cloud-*/
+cloud-site/.pack-tmp/
+cloud-site/dist/
+cloud-site/site.tar.gz
+cloud-site/outputs/

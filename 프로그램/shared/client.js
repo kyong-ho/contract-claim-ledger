@@ -297,7 +297,7 @@ window.SharedRuntime={enabled:true};
   $('demoAccounts').innerHTML=demo.accounts.map(a=>'<button type="button" class="demo-account" data-demo-key="'+esc(a.key)+'"><strong>'+esc(a.label)+'</strong><span>'+esc(a.description)+'</span></button>').join('');
  }
  async function startup(){try{
-  const status=await api('/api/status');demo=status.demo||null;if(demo){document.body.dataset.demo='true';$('logout').textContent='체험 계정 바꾸기';}
+  const status=await api('/api/status');demo=status.demo||null;if(status.temporaryShare){$('authHelp').textContent='가짜 자료 임시 공유 · 전달받은 아이디와 비밀번호로 접속하세요. 실제 업무자료는 입력하지 마세요. 종료 예정: '+new Date(status.temporaryShare.expiresAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});}if(demo){document.body.dataset.demo='true';$('logout').textContent='체험 계정 바꾸기';}
   try{const session=await api('/api/session');csrf=session.csrf;await loadState();render();return;}catch{}
   if(demo){showDemoChoices();return;}
   const isActivation=location.pathname==='/activate';activation=new URLSearchParams(location.hash.slice(1)).get('token')||'';history.replaceState(null,'',location.pathname);const setup=status.setupRequired&&!isActivation;

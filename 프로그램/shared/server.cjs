@@ -3,10 +3,11 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {Store,AppError,safeEqual}=require('./store.cjs');
 const spreadsheetImport=require('./spreadsheet-import.cjs');
 const runtimeConfig=require('./runtime-config.cjs');
+const zlib=require('node:zlib');
 const ROOT=path.resolve(__dirname,'..');
 const assets=new Map([['styles.css','text/css'],['workbench.css','text/css'],['display-rules.js','text/javascript'],['contract-workspace.js','text/javascript']]);
 function createServer(options={}){
- const publicOrigin=runtimeConfig.publicOrigin(options.publicOrigin||''),secure=!!publicOrigin,attempts=new Map();
+ let publicOrigin=runtimeConfig.publicOrigin(options.publicOrigin||'');const secure=!!publicOrigin,attempts=new Map();
  const store=options.store||new Store(options.database||':memory:',{setupToken:options.setupToken});
  const demo=options.demo||null,cookieName=demo?'contract_demo_session':'session';
  if(demo&&publicOrigin)throw Error('가짜 체험은 이 PC 전용 주소에서만 실행합니다.');
@@ -14,10 +15,12 @@ function createServer(options={}){
  const server=http.createServer(async(req,res)=>{
   const origin=publicOrigin||'http://127.0.0.1:'+server.address().port;
   const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'self' about: blob: data:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"};
-  const json=(code,value,extra={})=>{res.writeHead(code,{...headers,'Content-Type':'application/json; charset=utf-8',...extra});res.end(JSON.stringify(value));};
-  const serve=(file,type)=>{res.writeHead(200,{...headers,'Content-Type':type+'; charset=utf-8'});res.end(fs.readFileSync(file));};
+  const send=(code,value,type,extra={})=>{let bytes=Buffer.isBuffer(value)?value:Buffer.from(value);const gzip=String(req.headers['accept-encoding']||'').split(',').some(entry=>{const [name,...params]=entry.trim().split(';');return name==='gzip'&&!params.some(p=>/^\s*q\s*=\s*0(?:\.0*)?\s*$/.test(p));});const encoding={};if(gzip&&bytes.length>2048){bytes=zlib.gzipSync(bytes);encoding['Content-Encoding']='gzip';}res.writeHead(code,{...headers,'Content-Type':type+'; charset=utf-8',Vary:'Accept-Encoding',...encoding,...extra});res.end(bytes);};
+  const json=(code,value,extra={})=>send(code,JSON.stringify(value),'application/json',extra);
+  const serve=(file,type)=>send(200,fs.readFileSync(file),type);
   try{
    const url=new URL(req.url,origin),route=url.pathname;
+   if(options.temporaryShare&&req.headers['x-forwarded-proto']==='http'){res.writeHead(302,{...headers,Location:origin+url.pathname+url.search});res.end();return;}
    if(demo&&!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))fail(403,'가짜 체험은 이 PC에서만 접속합니다.');
    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1)||'';
    const cookie=value=>cookieName+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800'+(secure?'; Secure':'');
@@ -28,7 +31,7 @@ function createServer(options={}){
    const fileBody=async()=>{let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>20*1024*1024)fail(413,'파일 하나는 20MB까지 올릴 수 있습니다.');chunks.push(chunk);}return Buffer.concat(chunks);};
    const fileName=()=>{try{return decodeURIComponent(String(req.headers['x-file-name']||''));}catch{fail(422,'파일 이름을 확인하세요.');}};
    const limit=key=>{const now=Date.now(),entry=attempts.get(key);if(!entry||entry.until<now){attempts.set(key,{n:1,until:now+15*60*1000});return;}if(++entry.n>12)fail(429,'잠시 후 다시 로그인해 주세요.');};
-   if(req.method==='GET'&&route==='/api/status')return json(200,{setupRequired:store.setupRequired(),service:'계약·청구 공동 사용',demo:demo?{projectId:crypto.createHash('sha256').update(ROOT.toLowerCase()).digest('hex'),accounts:demo.accounts.map(({key,label,description})=>({key,label,description}))}:null});
+   if(req.method==='GET'&&route==='/api/status')return json(200,{setupRequired:store.setupRequired(),service:'계약·청구 공동 사용',temporaryShare:options.temporaryShare?{expiresAt:options.temporaryShare.expiresAt}:null,demo:demo?{projectId:crypto.createHash('sha256').update(ROOT.toLowerCase()).digest('hex'),accounts:demo.accounts.map(({key,label,description})=>({key,label,description}))}:null});
    if(req.method==='POST'&&route==='/api/demo/session'&&demo){writeOrigin();const value=await body(),account=demo.accounts.find(a=>a.key===value.key);if(!account||store.user(account.userId).role==='none')fail(403,'체험할 계정을 선택하세요.');store.logout(token);const result=store.session(account.userId);return json(200,{user:result.user,csrf:result.csrf},{'Set-Cookie':cookie(result.token)});}
    if(req.method==='POST'&&['/api/auth/setup','/api/auth/login','/api/auth/activate'].includes(route)){
     writeOrigin();const value=await body();limit(req.socket.remoteAddress+':'+route+':'+String(value.username||''));
@@ -67,7 +70,7 @@ function createServer(options={}){
       html=html.replaceAll('브라우저 자동 저장은 막혀 있어 기록 파일에 연결해야 보존됩니다.','공용 저장에 실패했습니다. 오류 안내와 보관된 입력을 확인하세요.');
       html=html.replaceAll('현재는 가짜 자료가 상위 시범 화면과 같은 브라우저에 저장됩니다. 실제 공동 저장 기능은 연결 전입니다.','공용 저장소에 연결되어 있습니다. 저장할 때 서버에서 권한과 수정 차수를 확인합니다.');
       html=html.replaceAll('상위 시범 화면의 부서별 가짜 자료와 연결되어 있습니다. 가짜 기록은 JSON 파일로 저장하거나 다시 가져올 수 있습니다.','허용된 범위의 계약·청구 자료가 공용 저장소에 저장됩니다. JSON 내보내기는 계약·청구 참고용이며 계정·계산서를 포함한 전체 백업은 아닙니다.');
-      res.writeHead(200,{...headers,'Content-Type':'text/javascript; charset=utf-8'});res.end('window.ContractWorkspaceHtml='+JSON.stringify(html)+';');return;
+      send(200,'window.ContractWorkspaceHtml='+JSON.stringify(html)+';','text/javascript');return;
     }
     return serve(path.join(ROOT,key),assets.get(key));
    }
@@ -78,7 +81,7 @@ function createServer(options={}){
    fail(404,'요청한 내용을 찾지 못했습니다.');
   }catch(error){const code=error instanceof AppError?error.status:500;if(code===500)console.error('Request failed:',error.code||error.name);json(code,{error:code===500?'요청을 처리하지 못했습니다. 다시 시도하세요.':error.message,...(error.extra||{})});}
  });
- return {server,store};
+ return {server,store,setPublicOrigin(value){const next=runtimeConfig.publicOrigin(value);if(!next||!secure)throw Error('HTTPS 공유 주소만 변경할 수 있습니다.');publicOrigin=next;}};
 }
 if(require.main===module){
  const cfg=runtimeConfig.resolveRuntime(),data=cfg.dataDirectory;fs.mkdirSync(data,{recursive:true});
