@@ -1,6 +1,6 @@
 # 계약청구관리대장
 
-[웹주소로 바로 접속](https://kyongho-contract-ledger.kyongho-4173.chatgpt.site/)
+[웹주소로 바로 접속](https://management-register.kyongho-4173.chatgpt.site/)
 
 계약청구관리대장_접속.html을 더블클릭하거나 위 주소를 열면 대장이 바로 나타납니다. 별도 설치나 CMD 실행은 필요 없습니다. 소유자 PC가 꺼져 있어도 다른 사람이 접속해 함께 수정·저장할 수 있습니다. 입력 자료와 첨부는 온라인 서버에 보관하며 브라우저나 PC를 다시 켰다고 초기화하지 않습니다.
 

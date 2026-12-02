@@ -3,7 +3,7 @@
 1. 계약청구관리대장_접속.html을 더블클릭합니다.
 2. 중간 버튼이나 로그인 입력 없이 가짜 자료 화면이 바로 열립니다.
 
-웹주소: https://kyongho-contract-ledger.kyongho-4173.chatgpt.site
+웹주소: https://management-register.kyongho-4173.chatgpt.site
 다른 사람에게는 위 웹주소를 전달하면 됩니다.
 별도 설치나 CMD 실행은 필요하지 않습니다.
 HTML 파일은 접속 바로가기이므로 자료를 HTML 파일 자체에 저장하지 않습니다.
