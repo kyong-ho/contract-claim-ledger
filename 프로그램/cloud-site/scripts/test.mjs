@@ -33,5 +33,20 @@ await test('첨부 저장·중복 방지·차수 변경·부서별 내려받기 
 await test('계정·부서 생성·등록 링크 단회·권한 회수 적용',async()=>{const d=await req('POST','/api/departments',{name:'가짜 온라인 부서'},admin);assert(d.status===201);const u=await req('POST','/api/users',{username:'cloud_viewer_test',displayName:'가짜 온라인 조회자',role:'viewer',allowedDepartmentIds:[d.data.id]},admin);assert(u.status===201);const a=await req('POST','/api/auth/activate',{token:u.data.activationToken,password});assert(a.status===200);assert((await req('POST','/api/auth/activate',{token:u.data.activationToken,password})).status===403);const removed=await req('PATCH','/api/users/'+u.data.user.id,{expectedVersion:u.data.user.version,role:'none',allowedDepartmentIds:[]},admin);assert(removed.status===200);assert((await req('GET','/api/session',null,{cookie:a.cookie.split(';')[0]})).status===403);});
 await test('엑셀 XML 가져오기 미리보기 경로·저장소/비밀 파일 비공개',async()=>{const body=Buffer.from('<Workbook><Worksheet><Table><Row><Cell><Data>용역명</Data></Cell></Row><Row><Cell><Data>가짜 온라인 가져오기</Data></Cell></Row></Table></Worksheet></Workbook>');const r=await worker.fetch(new Request(env.PUBLIC_ORIGIN+'/api/import/preview',{method:'POST',headers:{Origin:env.PUBLIC_ORIGIN,'Content-Type':'application/octet-stream',Cookie:editor.cookie,'X-CSRF-Token':editor.csrf,'X-File-Name':encodeURIComponent('가짜.xls')},body}),env,{});assert(r.status===200,await r.text());for(const p of ['/.share-run/session.json','/shared/.data/shared.sqlite','/.env'])assert((await req('GET',p)).status===404);});
 await test('만료 세션은 재로그인 요구·저장 자료는 유지',async()=>{clock+=9*60*60*1000;assert((await req('GET','/api/state',null,editor)).status===401);editor=await login('demo_editor1');assert((await req('GET','/api/contracts/'+contract.id,null,editor)).status===200);});
+await test('계정 설정 전 자동 체험·관리자 권한 차단·운영 전환 시 체험 즉시 종료',async()=>{
+ assert((await req('POST','/api/preview/session',{})).status===403);
+ env.DEFERRED_LOGIN_MODE='fake_preview';
+ assert(!(await req('GET','/api/status')).data.deferredLogin);
+ const meta=JSON.parse(db.prepare("SELECT value FROM ledger_kv WHERE key='meta'").get().value),adminRow=meta.users.find(u=>u.role==='admin');adminRow.role='none';db.prepare("UPDATE ledger_kv SET value=? WHERE key='meta'").run(JSON.stringify(meta));
+ assert(!(await req('GET','/api/status')).data.deferredLogin);meta.users=meta.users.filter(u=>u.username.startsWith('demo_'));db.prepare("UPDATE ledger_kv SET value=? WHERE key='meta'").run(JSON.stringify(meta));
+ assert((await req('GET','/api/status')).data.deferredLogin);
+ assert((await req('POST','/api/preview/session',{},null,{Origin:'https://other.example'})).status===403);
+ const a=await req('POST','/api/preview/session',{role:'admin'});assert(a.status===200&&a.data.user.role==='editor_all');const preview={cookie:a.cookie.split(';')[0],csrf:a.data.csrf};
+ assert((await req('GET','/api/state',null,preview)).data.records.length===142);
+ assert((await req('POST','/api/departments',{name:'가짜 금지 부서'},preview)).status===403);
+ env.DEFERRED_LOGIN_MODE='';assert((await req('GET','/api/state',null,preview)).status===401);assert((await req('POST','/api/preview/session',{})).status===403);
+ env.DEFERRED_LOGIN_MODE='fake_preview';adminRow.role='admin';db.prepare("UPDATE ledger_kv SET value=? WHERE key='meta'").run(JSON.stringify(meta));assert((await req('GET','/api/session',null,preview)).status===401);assert(!(await req('GET','/api/status')).data.deferredLogin);
+ delete env.DEFERRED_LOGIN_MODE;
+});
 }finally{seed.store.close();db.close();const real=fs.realpathSync(dir);if(!real.startsWith(fs.realpathSync(project)+path.sep+'.test-cloud-'))throw Error('검사 폴더 경로 확인 필요');fs.rmSync(real,{recursive:true});}
 const report={date:'2026-12-01',checks,passed:checks.filter(c=>c.passed).length,failed:checks.filter(c=>!c.passed).length};fs.writeFileSync(path.join(project,'../docs/온라인저장_검사결과.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({passed:report.passed,failed:report.failed}));process.exitCode=report.failed?1:0;
