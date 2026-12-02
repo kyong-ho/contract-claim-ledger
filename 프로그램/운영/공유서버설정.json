@@ -1,6 +1,0 @@
-{
-  "PublicOrigin": "",
-  "Port": 17866,
-  "DataDirectory": "shared/.data/production",
-  "NodeCommand": "node"
-}
