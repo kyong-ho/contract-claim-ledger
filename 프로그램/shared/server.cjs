@@ -76,6 +76,7 @@ function createServer(options={}){
    }
    if(req.method==='GET'&&route==='/client.js')return serve(path.join(__dirname,'client.js'),'text/javascript');
    if(req.method==='GET'&&route==='/files.js')return serve(path.join(__dirname,'files.js'),'text/javascript');
+   if(req.method==='GET'&&['/csv-import.js','/import-workspace.js','/import-workspace.css'].includes(route))return serve(path.join(__dirname,route.slice(1)),route.endsWith('.css')?'text/css':'text/javascript');
    if(req.method==='GET'&&route==='/shared.css')return serve(path.join(__dirname,'shared.css'),'text/css');
    if(req.method==='GET'&&['/','/setup','/activate'].includes(route))return serve(path.join(__dirname,'index.html'),'text/html');
    fail(404,'요청한 내용을 찾지 못했습니다.');
